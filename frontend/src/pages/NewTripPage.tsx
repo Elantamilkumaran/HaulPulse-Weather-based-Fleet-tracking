@@ -157,6 +157,27 @@ export function NewTripPage() {
           setOriginText(res.label);
           setOriginCoords({ lat: res.lat, lon: res.lon });
         } catch {
+          try {
+            const bdcRes = await fetch(
+              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+            );
+            if (bdcRes.ok) {
+              const data = await bdcRes.json();
+              const parts = [
+                data.locality,
+                data.city,
+                data.principalSubdivision,
+                data.countryName,
+              ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
+              if (parts.length > 0) {
+                setOriginText(parts.join(", "));
+                setOriginCoords({ lat: latitude, lon: longitude });
+                return;
+              }
+            }
+          } catch {
+            // ignore and fall back to coordinates
+          }
           setOriginText(`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
           setOriginCoords({ lat: latitude, lon: longitude });
         } finally {

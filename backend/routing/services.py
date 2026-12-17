@@ -129,6 +129,32 @@ def reverse_geocode(lat: float, lon: float) -> dict[str, Any]:
     except requests.RequestException:
         pass
 
+    # 2. BigDataCloud free reverse-geocode fallback (reliable from cloud IPs)
+    try:
+        bdc = requests.get(
+            "https://api.bigdatacloud.net/data/reverse-geocode-client",
+            params={"latitude": lat, "longitude": lon, "localityLanguage": "en"},
+            timeout=10,
+        )
+        if bdc.ok:
+            data = bdc.json()
+            parts: list[str] = []
+            for key in ("locality", "city", "principalSubdivision", "countryName"):
+                val = data.get(key)
+                if val and str(val) not in parts:
+                    parts.append(str(val))
+            if parts:
+                result = {
+                    "label": ", ".join(parts),
+                    "lat": float(lat),
+                    "lon": float(lon),
+                    "provider": "bigdatacloud",
+                }
+                cache.set(cache_key, result, timeout=3600)
+                return result
+    except requests.RequestException:
+        pass
+
     return {
         "label": fallback_label,
         "lat": float(lat),
