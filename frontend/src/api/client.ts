@@ -26,14 +26,16 @@ function getCookie(name: string): string | null {
   return match ? decodeURIComponent(match[2]) : null;
 }
 
-export async function ensureCsrfToken(): Promise<string> {
-  const cookieToken = getCookie("csrftoken");
-  if (cookieToken) {
-    csrfTokenCache = cookieToken;
-    return cookieToken;
-  }
-  if (csrfTokenCache) {
-    return csrfTokenCache;
+export async function ensureCsrfToken(forceRefresh = false): Promise<string> {
+  if (!forceRefresh) {
+    const cookieToken = getCookie("csrftoken");
+    if (cookieToken) {
+      csrfTokenCache = cookieToken;
+      return cookieToken;
+    }
+    if (csrfTokenCache) {
+      return csrfTokenCache;
+    }
   }
   const res = await api.get<{ csrfToken: string }>("/auth/csrf/");
   csrfTokenCache = res.data.csrfToken;
@@ -50,6 +52,34 @@ api.interceptors.request.use(async (config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => {
+    const nextToken = response.data?.csrfToken;
+    if (typeof nextToken === "string" && nextToken.length > 0) {
+      csrfTokenCache = nextToken;
+    }
+    return response;
+  },
+  async (error) => {
+    const original = error?.config;
+    const status = error?.response?.status;
+    const detail = String(error?.response?.data?.detail || "");
+    if (
+      status === 403 &&
+      detail.toLowerCase().includes("csrf") &&
+      original &&
+      !original._csrfRetried
+    ) {
+      original._csrfRetried = true;
+      csrfTokenCache = null;
+      const freshToken = await ensureCsrfToken(true);
+      original.headers["X-CSRFToken"] = freshToken;
+      return api.request(original);
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const authApi = {
   me: () => api.get<{ user: User }>("/auth/me/").then((r) => r.data.user),

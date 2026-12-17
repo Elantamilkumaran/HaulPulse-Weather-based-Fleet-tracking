@@ -40,7 +40,10 @@ def register_view(request):
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
     login(request, user)
-    return Response({"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+    return Response(
+        {"user": UserSerializer(user).data, "csrfToken": get_token(request)},
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])
@@ -52,7 +55,7 @@ def login_view(request):
     user = serializer.validated_data["user"]
     UserProfile.objects.get_or_create(user=user)
     login(request, user)
-    return Response({"user": UserSerializer(user).data})
+    return Response({"user": UserSerializer(user).data, "csrfToken": get_token(request)})
 
 
 @api_view(["POST"])
@@ -60,7 +63,7 @@ def login_view(request):
 def logout_view(request):
     """Log out the current user."""
     logout(request)
-    return Response({"detail": "Logged out successfully."})
+    return Response({"detail": "Logged out successfully.", "csrfToken": get_token(request)})
 
 
 @api_view(["GET", "PATCH"])
@@ -69,7 +72,7 @@ def me_view(request):
     """Retrieve or update the authenticated user's profile."""
     UserProfile.objects.get_or_create(user=request.user)
     if request.method == "GET":
-        return Response({"user": UserSerializer(request.user).data})
+        return Response({"user": UserSerializer(request.user).data, "csrfToken": get_token(request)})
 
     serializer = UserSerializer(request.user, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
