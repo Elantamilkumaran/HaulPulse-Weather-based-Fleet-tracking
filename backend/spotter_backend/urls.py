@@ -1,0 +1,12 @@
+"""Root URL configuration for Spotter AI."""
+
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/health/", include("core.urls")),
+    path("api/auth/", include("accounts.urls")),
+    path("api/routing/", include("routing.urls")),
+    path("api/trips/", include("trips.urls")),
+]
